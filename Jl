@@ -1,0 +1,150 @@
+-- SimpleHubUI.lua
+-- Módulo seguro para criar uma UI básica no Roblox (uso legítimo em seus jogos)
+-- Não contém funcionalidades de exploit/cheating.
+
+local SimpleHubUI = {}
+
+local function createInstance(className, props)
+    local inst = Instance.new(className)
+    if props then
+        for k, v in pairs(props) do
+            inst[k] = v
+        end
+    end
+    return inst
+end
+
+function SimpleHubUI.new(title)
+    local self = {}
+
+    -- Root GUI
+    local screenGui = createInstance("ScreenGui", {Name = "SimpleHubUI", ResetOnSpawn = false})
+    local frame = createInstance("Frame", {
+        Name = "MainFrame",
+        Parent = screenGui,
+        Size = UDim2.new(0, 360, 0, 240),
+        Position = UDim2.new(0.5, -180, 0.5, -120),
+        BackgroundColor3 = Color3.fromRGB(30, 30, 30),
+        BorderSizePixel = 0,
+    })
+
+    -- Title
+    local titleLabel = createInstance("TextLabel", {
+        Name = "Title",
+        Parent = frame,
+        Size = UDim2.new(1, 0, 0, 36),
+        BackgroundTransparency = 1,
+        Text = title or "Simple Hub",
+        TextColor3 = Color3.fromRGB(255,255,255),
+        Font = Enum.Font.SourceSansBold,
+        TextSize = 20,
+    })
+
+    -- Container for buttons
+    local buttonsFrame = createInstance("Frame", {
+        Name = "Buttons",
+        Parent = frame,
+        Size = UDim2.new(1, -20, 1, -56),
+        Position = UDim2.new(0, 10, 0, 46),
+        BackgroundTransparency = 1,
+    })
+
+    local UIList = createInstance("UIListLayout", {
+        Parent = buttonsFrame,
+        Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    })
+
+    -- Public API: addButton(text, callback)
+    function self.addButton(text, callback)
+        local btn = createInstance("TextButton", {
+            Name = ("Btn_%s"):format(text:gsub("%s","_")),
+            Parent = buttonsFrame,
+            Size = UDim2.new(1, 0, 0, 36),
+            BackgroundColor3 = Color3.fromRGB(45,45,45),
+            TextColor3 = Color3.fromRGB(255,255,255),
+            Text = text,
+            Font = Enum.Font.SourceSans,
+            TextSize = 18,
+        })
+        btn.MouseButton1Click:Connect(function()
+            if type(callback) == "function" then
+                -- Execute callback safely pcall to avoid breaking UI
+                local ok, err = pcall(callback)
+                if not ok then
+                    warn("SimpleHubUI button callback error:", err)
+                end
+            end
+        end)
+        return btn
+    end
+
+    -- Public API: addToggle(text, default, callback)
+    function self.addToggle(text, default, callback)
+        default = default == true
+        local container = createInstance("Frame", {
+            Parent = buttonsFrame,
+            Size = UDim2.new(1, 0, 0, 36),
+            BackgroundTransparency = 1,
+        })
+        local label = createInstance("TextLabel", {
+            Parent = container,
+            Size = UDim2.new(0.75, 0, 1, 0),
+            BackgroundTransparency = 1,
+            Text = text,
+            TextColor3 = Color3.fromRGB(255,255,255),
+            Font = Enum.Font.SourceSans,
+            TextSize = 18,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        })
+        local toggleBtn = createInstance("TextButton", {
+            Parent = container,
+            Size = UDim2.new(0.25, -4, 1, 0),
+            Position = UDim2.new(0.75, 4, 0, 0),
+            BackgroundColor3 = default and Color3.fromRGB(40,160,40) or Color3.fromRGB(100,100,100),
+            Text = default and "On" or "Off",
+            TextColor3 = Color3.fromRGB(255,255,255),
+            Font = Enum.Font.SourceSans,
+            TextSize = 16,
+        })
+
+        local state = default
+        local function setState(newState)
+            state = newState
+            toggleBtn.BackgroundColor3 = state and Color3.fromRGB(40,160,40) or Color3.fromRGB(100,100,100)
+            toggleBtn.Text = state and "On" or "Off"
+            if type(callback) == "function" then
+                local ok, err = pcall(callback, state)
+                if not ok then warn("SimpleHubUI toggle callback error:", err) end
+            end
+        end
+
+        toggleBtn.MouseButton1Click:Connect(function()
+            setState(not state)
+        end)
+
+        return {
+            getState = function() return state end,
+            setState = setState,
+            container = container,
+        }
+    end
+
+    function self.show(parent)
+        parent = parent or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        screenGui.Parent = parent
+    end
+
+    function self.hide()
+        screenGui.Parent = nil
+    end
+
+    function self.destroy()
+        screenGui:Destroy()
+    end
+
+    -- Return API
+    return self
+end
+
+return SimpleHubUI
